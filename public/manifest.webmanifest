@@ -1,0 +1,10 @@
+{
+  "name": "Eigenpuls",
+  "short_name": "Eigenpuls",
+  "lang": "de-CH",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#11172b",
+  "theme_color": "#11172b",
+  "icons": [{ "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

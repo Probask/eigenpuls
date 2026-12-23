@@ -1,0 +1,8 @@
+node_modules/
+dist/
+*.log
+# Gesundheitsdaten gehören nie ins Repo
+eigenpuls-sicherung-*.json
+eigenpuls-*.csv
+my_whoop_data*
+*.zip
