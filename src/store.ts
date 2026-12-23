@@ -221,6 +221,9 @@ class Store {
     await this.db.putDays(r.days)
     await this.db.putWorkouts(r.workouts)
     await this.db.putJournal(r.journal)
+    // Die gewohnten Fragen weiterführen, damit frühere Antworten bei der Auswirkung mitzählen.
+    const asked = [...new Set(r.journal.map((j) => j.question))]
+    if (asked.length && this.questions === DEFAULT_QUESTIONS) await this.db.set('questions', asked)
     await this.load()
     return `${r.days.length} Tage, ${r.workouts.length} Trainings und ${r.journal.length} Tagebucheinträge übernommen`
   })
@@ -264,6 +267,8 @@ class Store {
   // Abgeleitete Werte
 
   get today() { return dateKey(Date.now() / 1000) }
+  /** Letzter Tag mit Daten. Nach einer Pause beziehen sich Verlauf und Bericht darauf. */
+  get lastDay() { const d = this.days.at(-1)?.date; return d && d < shiftDate(this.today, -7) ? d : this.today }
   day(date: string) { return this.days.find((d) => d.date === date) }
   get restingHr() { return this.days.findLast((d) => d.rhr !== null)?.rhr ?? 60 }
   get maxHr() { return maxHeartRate(this.profile) }

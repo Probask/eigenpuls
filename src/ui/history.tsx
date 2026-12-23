@@ -21,10 +21,10 @@ const avg = (days: Day[], f: (d: Day) => number | null | undefined) => {
 export function History() {
   const s = useStore()
   const [n, setN] = useState(30)
-  const days = span(s.days, s.today, n)
+  const days = span(s.days, s.lastDay, n)
   const map = new Map(days.map((d) => [d.date, d]))
   // Lücken bleiben sichtbar. Über 90 Tage wird wochenweise gemittelt.
-  const dates = Array.from({ length: n }, (_, i) => shiftDate(s.today, i - n + 1))
+  const dates = Array.from({ length: n }, (_, i) => shiftDate(s.lastDay, i - n + 1))
   const series = (f: (d: Day) => number | null | undefined) => {
     if (n <= 90) return dates.map((d) => ({ label: shortDate(d), value: (map.get(d) && f(map.get(d)!)) ?? null }))
     return Array.from({ length: Math.floor(n / 7) }, (_, w) => {
@@ -33,13 +33,14 @@ export function History() {
     })
   }
   const band = (k: 'hrv' | 'rhr'): [number, number] | undefined => {
-    const b = baseline(s.days, shiftDate(s.today, 1), k)
+    const b = baseline(s.days, shiftDate(s.lastDay, 1), k)
     return b ? (k === 'hrv' ? [Math.exp(b.mean - b.sd), Math.exp(b.mean + b.sd)] : [b.mean - b.sd, b.mean + b.sd]) : undefined
   }
   const table = [...days].reverse()
   return (
     <>
       <h1>Verlauf</h1>
+      {s.lastDay !== s.today && <p class="stale">Deine Daten enden am {longDate(s.lastDay)}. Alle Zeiträume zählen von diesem Tag zurück.</p>}
       <Week />
       <div class="segments" role="group" aria-label="Zeitraum">{RANGES.map(([k, name]) => <button key={k} aria-pressed={k === n} onClick={() => setN(k)}>{name}</button>)}</div>
       <div class="cols">
@@ -64,15 +65,15 @@ export function History() {
 
 function Week() {
   const s = useStore()
-  const now = span(s.days, s.today, 7), before = span(s.days, s.today, 7, 7)
+  const now = span(s.days, s.lastDay, 7), before = span(s.days, s.lastDay, 7, 7)
   const rows: [string, (d: Day) => number | null | undefined, (v: number) => string][] = [
     ['Erholung', (d) => d.recovery, (v) => `${num(v)} %`], ['Schlaf', (d) => d.sleep?.asleepMin, duration],
     ['Belastung', (d) => d.strain, (v) => num(v, 1)], ['HRV', (d) => d.hrv, (v) => `${num(v)} ms`], ['Ruhepuls', (d) => d.rhr, (v) => num(v)],
   ]
   if (!now.length) return null
-  const trainings = s.workouts.filter((w) => dateKey(w.start) > shiftDate(s.today, -7))
+  const trainings = s.workouts.filter((w) => dateKey(w.start) > shiftDate(s.lastDay, -7))
   return (
-    <Section title="Diese Woche im Vergleich">
+    <Section title={s.lastDay === s.today ? 'Diese Woche im Vergleich' : 'Letzte Woche mit Daten'}>
       <div class="scroll"><table class="data">
         <thead><tr><th>Schnitt pro Tag</th><th>Letzte 7 Tage</th><th>7 Tage davor</th></tr></thead>
         <tbody>{rows.map(([name, f, fmt]) => { const [a, b] = [avg(now, f), avg(before, f)]; return <tr key={name}><th>{name}</th><td><b>{a === null ? 'fehlt' : fmt(a)}</b></td><td>{b === null ? 'fehlt' : fmt(b)}</td></tr> })}</tbody>
@@ -98,7 +99,7 @@ function Effects() {
 export function Report({ onBack }: { onBack: () => void }) {
   const s = useStore()
   const [n, setN] = useState(30)
-  const days = span(s.days, s.today, n)
+  const days = span(s.days, s.lastDay, n)
   const odd = days.flatMap((d) => alerts(d, s.days).map((a) => ({ ...a, date: d.date })))
   const stat = (f: (d: Day) => number | null | undefined, digits: number) => {
     const v = days.flatMap((d) => { const x = f(d); return x === null || x === undefined ? [] : [x] })

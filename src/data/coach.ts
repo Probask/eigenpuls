@@ -1,11 +1,11 @@
 import type { Day, Workout } from '../types'
 import { alerts, sleepNeed, strainTarget } from '../analysis/recovery'
 import { round } from '../analysis/stats'
-import { clock, dateKey, duration } from '../analysis/time'
+import { clock, dateKey, duration, shiftDate } from '../analysis/time'
 import type { Effect } from './compute'
 
 export type Provider = 'gemini' | 'claude'
-export interface CoachSettings { provider: Provider; key: string; model: string; consent: boolean }
+export interface CoachSettings { provider: Provider; key: string; model: string; consent: boolean; journal?: boolean }
 export interface ChatMessage { role: 'user' | 'assistant'; text: string }
 
 export const MODELS: Record<Provider, string> = { gemini: 'gemini-flash-latest', claude: 'claude-haiku-5-5' }
@@ -23,6 +23,7 @@ export function coachContext(days: Day[], workouts: Workout[], effects: Effect[]
   const sport = workouts.filter((w) => dateKey(w.start) >= from).slice(-14)
     .map((w) => `${dateKey(w.start)} ${w.name}, ${Math.round((w.end - w.start) / 60)} min, Belastung ${n(w.strain, 1)}`)
   return [
+    `Heute ist der ${dateKey(Date.now() / 1000)}.`,
     'Datum | Erholung % | HRV ms | Ruhepuls | Schlaf h | Belastung 0-21 | Atemzüge/min | Hauttemperatur C',
     ...lines,
     ...(sport.length ? ['', 'Trainings:', ...sport] : []),
@@ -86,7 +87,9 @@ export async function askCoach(s: CoachSettings, context: string, chat: ChatMess
 export function localTips(day: Day | undefined, days: Day[], sleepNeedMin: number): string[] {
   if (!day) return []
   const tips: string[] = []
-  if (day.recovery !== null) {
+  // Empfehlungen gelten nur für heute, bei früheren Tagen bleiben die Auffälligkeiten.
+  const isToday = day.date === dateKey(Date.now() / 1000)
+  if (isToday && day.recovery !== null) {
     const [lo, hi] = strainTarget(day.recovery)
     const word = day.recovery >= 67 ? 'gut erholt, heute verträgst du Belastung' : day.recovery >= 34 ? 'mittel erholt, moderat trainieren passt' : 'wenig erholt, heute lieber locker'
     tips.push(`Du bist ${word}. Sinnvoller Belastungsbereich: ${lo} bis ${hi}.`)
@@ -95,8 +98,9 @@ export function localTips(day: Day | undefined, days: Day[], sleepNeedMin: numbe
     const digits = a.vital === 'hrv' || a.vital === 'rhr' ? 0 : 1
     tips.push(`${VITAL[a.vital]} ${round(a.value, digits)} liegt deutlich ${a.z > 0 ? 'über' : 'unter'} deinem üblichen Wert von ${round(a.usual, digits)}. Häufige Gründe sind Infekt, Alkohol, Hitze oder hartes Training.`)
   }
+  if (!isToday) return tips
   const { need, debt } = sleepNeed(day.date, days, sleepNeedMin)
-  const wake = days.filter((d) => d.sleep).slice(-7).map((d) => (d.sleep!.end - at0(d.sleep!.end)) / 60).sort((a, b) => a - b)
+  const wake = days.filter((d) => d.sleep && d.date > shiftDate(day.date, -14)).slice(-7).map((d) => (d.sleep!.end - at0(d.sleep!.end)) / 60).sort((a, b) => a - b)
   if (wake.length >= 3) {
     const usual = wake[Math.floor(wake.length / 2)]
     const bed = at0(Date.now() / 1000) + (usual - need / 0.92) * 60

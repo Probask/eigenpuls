@@ -47,7 +47,7 @@ export function Today() {
       {!!raw?.minutes.length && <div class="trace"><DayTrace minutes={raw.minutes} from={from} to={to} sleep={day?.sleep ?? null} workouts={workouts} /></div>}
       <LiveBar />
 
-      {!day && <Section title="Kein Eintrag"><p>Für diesen Tag liegen keine Daten vor. Verbinde das Armband oder hole die gespeicherten Nächte unter Mehr.</p></Section>}
+      {!day && <Section title="Kein Eintrag"><p>Für diesen Tag liegen keine Daten vor. Verbinde das Armband oder hole die gespeicherten Nächte unter Mehr.</p>{s.lastDay !== date && s.days.at(-1)!.date !== date && <button onClick={() => setDate(s.days.at(-1)!.date)}>Letzten Tag mit Daten ansehen</button>}</Section>}
       {day && (
         <div class="cols">
           <div>
@@ -58,7 +58,7 @@ export function Today() {
             {tips.length > 0 && <Section title="Was das heisst"><ul class="tips">{tips.map((t) => <li key={t}>{t}</li>)}</ul></Section>}
           </div>
           <div>
-            <Section title="Belastung" aside={<b class="big">{num(day.strain, 1)}<small> von 21</small></b>}>
+            <Section title="Belastung" aside={<b class="big">{num(day.strain, 1)}{day.strain !== null && <small> von 21</small>}</b>}>
               <Meter value={day.strain ?? 0} max={21} target={day.recovery === null ? undefined : strainTarget(day.recovery)} label={`Belastung ${num(day.strain, 1)} von 21`} />
               <p class="facts">
                 {day.steps !== null && <span><b>{day.steps.toLocaleString('de-CH')}</b> Schritte</span>}

@@ -33,6 +33,24 @@ describe('Whoop-Export', () => {
     expect(r.workouts[0]).toMatchObject({ name: 'Running', strain: 11.2 })
     expect(r.journal[0]).toMatchObject({ date: '2026-01-02', question: 'Alkohol, auch wenig?', yes: true, note: 'ein "Glas"' })
   })
+  it('liest deutsche Spaltennamen, Tage ohne Schlaf und zwei Zyklen am selben Tag', () => {
+    const zyklen = `Startzeit des Zyklus,Endzeit des Zyklus,Zeitzone des Zyklus,Erholungswert %,Ruheherzfrequenz (Schläge pro Minute),Herzfrequenzvariabilität (ms),Hauttemperatur (Celsius),Blutsauerstoff %,Tagesbelastung,Beginn des Schlafs,Beginn des Aufwachens,Atemfrequenz (Atemzüge/Min.),Schlafdauer (Min.),Dauer des Tiefschlafs (Min.)
+2026-03-04 20:50:00,2026-03-05 23:00:00,UTC+02:00,6,60,30,33.5,95,14.8,2026-03-04 20:50:00,2026-03-04 22:24:42,15,80,10
+2026-03-03 21:48:03,2026-03-04 20:50:00,UTC+02:00,32,58,40,33.6,96,15.7,2026-03-03 21:48:03,2026-03-04 05:43:55,15.1,436,90
+2026-03-02 00:00:00,2026-03-03 00:00:00,UTCZ,,,,,,4.4,,,,,
+2026-03-01 00:00:00,2026-03-02 00:00:00,UTCZ,,,,,,,,,,,`
+    const schlaf = `Startzeit des Zyklus,Zeitzone des Zyklus,Beginn des Schlafs,Beginn des Aufwachens,Schlafdauer (Min.),Nickerchen
+2026-03-03 21:48:03,UTC+02:00,2026-03-04 13:00:00,2026-03-04 13:40:00,30,true`
+    const training = `Startzeit des Zyklus,Zeitzone des Zyklus,Startzeit des Trainings,Endzeit des Trainings,Name der Aktivität,Aktivitätsbelastung,Max HF (Schläge pro Minute)
+2026-03-03 21:48:03,UTC+02:00,2026-03-04 17:00:00,2026-03-04 17:45:00,Laufen,11.2,180`
+    const logbuch = `Startzeit des Zyklus,Zeitzone des Zyklus,Fragetext,Beantwortet mit Ja,Anmerkungen
+2026-03-03 21:48:03,UTC+02:00,Koffein konsumiert?,true,`
+    const r = importWhoopFiles([logbuch, zyklen, schlaf, training].map((x, i) => ({ name: `${i}.csv`, data: strToU8(x) })))
+    expect(r.days.map((d) => d.date).sort()).toEqual(['2026-03-02', '2026-03-04'])
+    expect(r.days.find((d) => d.date === '2026-03-04')).toMatchObject({ recovery: 32, rhr: 58, hrv: 40, temp: 33.6, spo2: 96, strain: 15.7, resp: 15.1, sleep: { asleepMin: 436, deepMin: 90 }, naps: [{ asleepMin: 80 }, { asleepMin: 30 }] })
+    expect(r.workouts[0]).toMatchObject({ name: 'Laufen', strain: 11.2, maxHr: 180 })
+    expect(r.journal[0]).toMatchObject({ date: '2026-03-04', question: 'Koffein konsumiert?', yes: true })
+  })
   it('sagt klar, wenn es kein Export ist', () => {
     expect(() => importWhoopFiles([{ name: 'a.csv', data: strToU8('a,b\n1,2') }])).toThrow('keine Whoop-Daten')
   })

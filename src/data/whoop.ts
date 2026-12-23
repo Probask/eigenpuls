@@ -1,9 +1,43 @@
 /** Liest den offiziellen Datenexport von Whoop (ZIP oder einzelne CSV-Dateien, auch aus der deutschen App). */
 import { strFromU8, unzipSync } from 'fflate'
 import { emptyDay, type Day, type JournalEntry, type Sleep, type Workout } from '../types'
-import { dateKey, shiftDate } from '../analysis/time'
+import { dateKey } from '../analysis/time'
 
 export interface WhoopImport { days: Day[]; workouts: Workout[]; journal: JournalEntry[] }
+
+/** Die deutsche App übersetzt auch die Spaltennamen. Intern gelten die englischen. */
+const GERMAN: Record<string, string> = {
+  'startzeit des zyklus': 'cycle start time',
+  'endzeit des zyklus': 'cycle end time',
+  'zeitzone des zyklus': 'cycle timezone',
+  'erholungswert %': 'recovery score %',
+  'ruheherzfrequenz (schläge pro minute)': 'resting heart rate (bpm)',
+  'herzfrequenzvariabilität (ms)': 'heart rate variability (ms)',
+  'hauttemperatur (celsius)': 'skin temp (celsius)',
+  'hauttemperatur (fahrenheit)': 'skin temp (fahrenheit)',
+  'blutsauerstoff %': 'blood oxygen %',
+  'tagesbelastung': 'day strain',
+  'verbrannte energie (cal)': 'energy burned (cal)',
+  'max hf (schläge pro minute)': 'max hr (bpm)',
+  'durchschnittliche hf (schläge pro minute)': 'average hr (bpm)',
+  'beginn des schlafs': 'sleep onset',
+  'beginn des aufwachens': 'wake onset',
+  'atemfrequenz (atemzüge/min.)': 'respiratory rate (rpm)',
+  'schlafdauer (min.)': 'asleep duration (min)',
+  'dauer des leichtschlafs (min.)': 'light sleep duration (min)',
+  'dauer des tiefschlafs (min.)': 'deep (sws) duration (min)',
+  'dauer des rem-schlafs (min.)': 'rem duration (min)',
+  'dauer des aufwachens (min.)': 'awake duration (min)',
+  'schlafeffizienz %': 'sleep efficiency %',
+  'nickerchen': 'nap',
+  'startzeit des trainings': 'workout start time',
+  'endzeit des trainings': 'workout end time',
+  'name der aktivität': 'activity name',
+  'aktivitätsbelastung': 'activity strain',
+  'fragetext': 'question text',
+  'beantwortet mit ja': 'answered yes/no',
+  'anmerkungen': 'notes',
+}
 
 const MAX_UNPACKED = 200 * 1024 * 1024
 
@@ -23,7 +57,10 @@ export function parseCsv(text: string): Record<string, string>[] {
     else if (c !== '\r') cell += c
   }
   rows.at(-1)!.push(cell)
-  const head = rows.shift()!.map((h) => h.trim().toLowerCase())
+  const head = rows.shift()!.map((h) => {
+    const name = h.trim().normalize('NFC').toLowerCase()
+    return GERMAN[name] ?? name
+  })
   return rows.filter((r) => r.length > 1).map((r) => Object.fromEntries(head.map((h, i) => [h, r[i]?.trim() ?? ''])))
 }
 
@@ -53,14 +90,14 @@ function sleepFrom(r: Record<string, string>): Sleep | null {
   }
 }
 
-/** Datum in der Zeitzone, in der gemessen wurde: der Tag des Aufwachens. */
+/** Tag in der Zeitzone der Messung: der des Aufwachens, ohne Schlaf der, in dem die Mitte des Zyklus liegt. */
 function dayOf(r: Record<string, string>): string | null {
-  const s = r['wake onset'] || r['cycle end time']
-  if (/^\d{4}-\d{2}-\d{2}/.test(s ?? '')) return s.slice(0, 10)
-  // Der laufende Zyklus hat noch kein Ende. Beginnt er am Abend, gehört er zum nächsten Tag.
-  const start = r['cycle start time'] ?? ''
-  if (!/^\d{4}-\d{2}-\d{2} \d{2}/.test(start)) return null
-  return shiftDate(start.slice(0, 10), Number(start.slice(11, 13)) >= 15 ? 1 : 0)
+  if (/^\d{4}-\d{2}-\d{2}/.test(r['wake onset'] ?? '')) return r['wake onset'].slice(0, 10)
+  // Alles als UTC gelesen bleibt Ortszeit, solange nur das Datum zählt.
+  const start = whoopTime(r['cycle start time'], 'UTCZ')
+  if (start === null) return null
+  const end = whoopTime(r['cycle end time'], 'UTCZ') ?? start + 86400
+  return new Date(((start + end) / 2) * 1000).toISOString().slice(0, 10)
 }
 
 export function readWhoop(tables: Record<string, string>[][]): WhoopImport {
@@ -77,7 +114,7 @@ export function readWhoop(tables: Record<string, string>[][]): WhoopImport {
       if (!date) continue
       cycleDate.set(r['cycle start time'], date)
       const f = num(r['skin temp (fahrenheit)']) ?? num(r['skin temp (f)'])
-      days.set(date, {
+      const day: Day = {
         ...emptyDay(date, 'whoop'),
         recovery: num(r['recovery score %']),
         rhr: num(r['resting heart rate (bpm)']),
@@ -90,7 +127,13 @@ export function readWhoop(tables: Record<string, string>[][]): WhoopImport {
         avgHr: num(r['average hr (bpm)']),
         resp: num(r['respiratory rate (rpm)']),
         sleep: sleepFrom(r),
-      })
+      }
+      if (day.strain === null && !day.sleep) continue
+      // Selten beginnen zwei Zyklen am selben Tag. Dann gilt der mit der längeren Nacht, der andere Schlaf ist ein Nickerchen.
+      const other = days.get(date)
+      const [main, extra] = other && (other.sleep?.asleepMin ?? 0) >= (day.sleep?.asleepMin ?? 0) ? [other, day] : [day, other]
+      if (extra?.sleep) main.naps.push(extra.sleep)
+      days.set(date, main)
     }
   }
   for (const rows of tables) {

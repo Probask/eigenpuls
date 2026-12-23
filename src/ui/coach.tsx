@@ -12,7 +12,7 @@ export function Coach() {
   const [waiting, setWaiting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [setup, setSetup] = useState(false)
-  const context = coachContext(s.days, s.workouts, s.effects)
+  const context = coachContext(s.days, s.workouts, s.coach.journal ? s.effects : [])
   const ready = s.coach.key && s.coach.consent
 
   const ask = async (question: string) => {
@@ -36,10 +36,10 @@ export function Coach() {
       <h1>Coach</h1>
       <div class="cols">
         <Section title="Tipps für heute" aside={<span class="hint">ohne Internet</span>}>
-          {s.days.length ? <ul class="tips">{localTips(s.days.at(-1), s.days, s.profile.sleepNeedMin).map((t) => <li key={t}>{t}</li>)}</ul> : <p>Sobald Daten da sind, stehen hier Tipps.</p>}
+          {s.day(s.today) ? <ul class="tips">{localTips(s.day(s.today), s.days, s.profile.sleepNeedMin).map((t) => <li key={t}>{t}</li>)}</ul> : <p>Sobald es Daten von heute gibt, stehen hier Tipps.</p>}
         </Section>
         <Section title="KI-Coach fragen" aside={ready && <button class="plain" onClick={() => setSetup(!setup)}>{setup ? 'Schliessen' : 'Einstellungen'}</button>}>
-          {!ready || setup ? <Setup context={context} onDone={() => setSetup(false)} /> : (
+          {!ready || setup ? <Setup onDone={() => setSetup(false)} /> : (
             <>
               <div class="chat" aria-live="polite">
                 {chat.map((m, i) => <p key={i} class={m.role}>{m.text}</p>)}
@@ -59,9 +59,10 @@ export function Coach() {
   )
 }
 
-function Setup({ context, onDone }: { context: string; onDone: () => void }) {
+function Setup({ onDone }: { onDone: () => void }) {
   const s = useStore()
   const [c, set] = useState<CoachSettings>(s.coach)
+  const context = coachContext(s.days, s.workouts, c.journal ? s.effects : [])
   return (
     <form class="form" onSubmit={(e) => { e.preventDefault(); s.saveCoach({ ...c, key: c.key.trim(), model: c.model.trim() || MODELS[c.provider] }); onDone() }}>
       <div class="segments" role="group" aria-label="Anbieter">
@@ -72,6 +73,7 @@ function Setup({ context, onDone }: { context: string; onDone: () => void }) {
         : 'Einen Schlüssel gibt es auf platform.claude.com. Die Nutzung wird dort nach Verbrauch bezahlt, ein Claude-Abo ist darin nicht enthalten.'}</p>
       <label class="field">API-Schlüssel<input type="password" autocomplete="off" value={c.key} onInput={(e) => set({ ...c, key: e.currentTarget.value })} required /></label>
       <label class="field">Modell<input value={c.model} onInput={(e) => set({ ...c, model: e.currentTarget.value })} /></label>
+      <label class="check"><input type="checkbox" checked={!!c.journal} onChange={(e) => set({ ...c, journal: e.currentTarget.checked })} />Auch die Auswertung meines Tagebuchs mitsenden</label>
       <details><summary>Genau das wird mit jeder Frage gesendet</summary><pre>{context}</pre></details>
       <label class="check"><input type="checkbox" checked={c.consent} onChange={(e) => set({ ...c, consent: e.currentTarget.checked })} required />Ich bin einverstanden, dass diese Gesundheitswerte und meine Fragen an {NAMES[c.provider]} gehen.</label>
       <div class="row"><button class="primary">Coach einrichten</button>{s.coach.key && <button type="button" onClick={() => { s.saveCoach({ ...s.coach, key: '', consent: false }); set({ ...c, key: '', consent: false }) }}>Schlüssel löschen</button>}</div>

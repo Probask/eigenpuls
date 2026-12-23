@@ -1,5 +1,6 @@
 import type { Day } from '../types'
 import { clamp, mean, sd } from './stats'
+import { shiftDate } from './time'
 
 export type Vital = 'hrv' | 'rhr' | 'resp' | 'temp' | 'spo2'
 
@@ -13,9 +14,11 @@ export const NIGHTS_NEEDED = 4
 /** Eigener Normalbereich aus den letzten 30 Tagen vor dem Datum. HRV logarithmisch, weil schief verteilt. */
 export function baseline(days: Day[], date: string, v: Vital): Baseline | null {
   const target = days.find((d) => d.date === date)
+  // Nach einer langen Pause beschreibt der alte Bereich den Körper von heute nicht mehr.
+  const oldest = shiftDate(date, -60)
   const vals = days
     // Whoop rechnet anders als wir. Gemischt wird erst, wenn es noch keine eigenen Nächte gibt.
-    .filter((d) => d.date < date && d[v] !== null)
+    .filter((d) => d.date < date && d.date >= oldest && d[v] !== null)
     .sort((a, b) => (a.date < b.date ? 1 : -1))
     .slice(0, 30)
   const same = vals.filter((d) => !target || d.origin === target.origin)
@@ -64,7 +67,7 @@ export function alerts(day: Day, days: Day[]): Alert[] {
 
 /** Schlafbedarf heute: Grundbedarf, ein Viertel des Defizits der letzten 7 Nächte, Zuschlag für Belastung. */
 export function sleepNeed(date: string, days: Day[], base: number): { need: number; debt: number } {
-  const recent = days.filter((d) => d.date <= date && d.sleep).sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 7)
+  const recent = days.filter((d) => d.date <= date && d.date > shiftDate(date, -7) && d.sleep).sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 7)
   const slept = (d: Day) => d.sleep!.asleepMin + d.naps.reduce((s, n) => s + n.asleepMin, 0)
   const debt = Math.max(0, recent.reduce((s, d) => s + base - slept(d), 0))
   const strainToday = days.find((d) => d.date === date)?.strain ?? 0

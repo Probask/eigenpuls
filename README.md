@@ -25,7 +25,7 @@ Lehnt das Armband die Kopplung ab, bleibt der Live-Puls. Dann zählt nur, was be
 
 ## Was die App kann
 
-Erholung, HRV, Ruhepuls, Atemfrequenz, Hauttemperatur, Schlaf mit geschätzten Phasen, Schlafbedarf, Belastung, Pulszonen, Kalorien, Schritte, Training (von Hand und automatisch), Anspannung, Tagebuch mit Auswirkung auf die Erholung, Wochenvergleich, Hinweise bei auffälligen Werten, Arzt-Report, Atemübung, Wecker im leichten Schlaf, KI-Coach mit Gemini oder Claude (eigener API-Schlüssel), Whoop-Import, Sicherung und CSV.
+Erholung, HRV, Ruhepuls, Atemfrequenz, Hauttemperatur, Schlaf mit geschätzten Phasen, Schlafbedarf, Belastung, Pulszonen, Kalorien, Schritte, Training (von Hand und automatisch), Anspannung, Tagebuch mit Auswirkung auf die Erholung, Wochenvergleich, Hinweise bei auffälligen Werten, Arzt-Report, Atemübung, Wecker im leichten Schlaf, KI-Coach mit Gemini oder Claude (eigener API-Schlüssel), Whoop-Import (deutscher und englischer Export), Sicherung und CSV.
 
 ## Grenzen
 

@@ -31,7 +31,7 @@ export function SleepPage() {
   const day = nights.find((d) => d.date === picked) ?? nights.at(-1)
   if (!day) return <><h1>Schlaf</h1><p>Sobald eine Nacht aufgezeichnet oder importiert ist, erscheint sie hier.</p></>
   const sl = day.sleep!
-  const need = sleepNeed(s.days.at(-1)!.date, s.days, s.profile.sleepNeedMin)
+  const need = sleepNeed(s.today, s.days, s.profile.sleepNeedMin)
   const recent = nights.slice(-14)
   const phases = [['Tief', sl.deepMin, 'tief'], ['REM', sl.remMin, 'rem'], ['Leicht', sl.lightMin, 'leicht'], ['Wach', sl.awakeMin, 'wach']] as const
   const minutesOf = (t: number) => { const d = new Date(t * 1000); return ((d.getHours() + 12) % 24) * 60 + d.getMinutes() }
