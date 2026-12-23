@@ -215,7 +215,7 @@ function Welcome() {
       <ol>
         <li>
           <h2>Frühere Werte mitnehmen</h2>
-          <p>Fordere in der Whoop-App unter Datenschutz den Datenexport an und lade die ZIP-Datei hier. Mach das, solange dein Abo läuft.</p>
+          <p>Fordere in den Einstellungen der Whoop-App den Datenexport an und lade die ZIP-Datei hier. Mach das, solange dein Abo läuft.</p>
           <FilePick label="Whoop-Export laden" accept=".zip,.csv" multiple onFiles={s.importWhoop} />
         </li>
         <li>
