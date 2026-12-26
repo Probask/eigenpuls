@@ -78,7 +78,7 @@ def run():
     # Der virtuelle Rechner ist langsam, Meldungen über träge Fremd-Apps verdecken sonst das Bild.
     sh('settings put global hide_error_dialogs 1')
     wait('Startbildschirm ruhig', lambda: float(sh('cat /proc/loadavg').split()[0]) < 6, 150)
-    adb('install', '-r', '-g', sys.argv[1])
+    adb('install', '-r', sys.argv[1])
     sh(f'dumpsys deviceidle whitelist +{APP}')
     sh(f'am start -W -n {APP}/.MainActivity')
     wait('Seite läuft in der App', lambda: 'Armband verbinden' in text(), 90)
@@ -87,7 +87,8 @@ def run():
     shot('1-start')
 
     click('Armband verbinden')
-    wait('Armband in der Liste', lambda: tap('WHOOP Test'), 60)
+    # Beide Berechtigungen fragt Android beim ersten Verbinden ab, wie bei einer echten Neuinstallation.
+    wait('Armband in der Liste', lambda: tap('WHOOP Test') or (tap('Allow') and False), 90)
     wait('Kopplung bestätigt', lambda: seen('HALLO') or (tap('Pair|Koppeln|Pair & connect') and False), 90)
     js('location.hash="mehr"')
     wait('Gekoppelt', lambda: 'Gekoppelt' in text() and 'Akku 83' in text(), 60)
@@ -148,7 +149,7 @@ finally:
         shot('zuletzt')
         sh('uiautomator dump /sdcard/u.xml', check=False)
         open(f'{OUT}/logcat.txt', 'w').write(adb('logcat', '-d', check=False))
-        print('ABSTÜRZE', adb('logcat', '-b', 'crash', '-d', check=False)[-5000:])
+        print('ABSTÜRZE', adb('logcat', '-b', 'crash', '-d', check=False)[:5000])
         print(subprocess.run(f"grep -aE ' (Eigenpuls|BluetoothGatt|BtGatt.*|chromium|bt_btm.*|BluetoothBondStateMachine): ' {OUT}/logcat.txt | cut -c1-220 | tail -60; grep -c . {OUT}/logcat.txt; echo ---; tail -60 {OUT}/armband.log", shell=True, capture_output=True, text=True).stdout)
     finally:
         strap.kill()
