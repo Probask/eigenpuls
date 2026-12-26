@@ -67,6 +67,14 @@ final class Ble {
                 else if (s == BluetoothAdapter.STATE_ON && connectId > 0) open();
             }
         }, new IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED));
+        // Android zeigt die Kopplungsanfrage oft nur als Benachrichtigung. Die Seite weist darauf hin.
+        app.registerReceiver(new BroadcastReceiver() {
+            @Override public void onReceive(Context c, Intent i) {
+                BluetoothDevice d = i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
+                if (d == null || !d.getAddress().equals(address)) return;
+                if (i.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, 0) == BluetoothDevice.BOND_BONDING) engine.emit("pairing");
+            }
+        }, new IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED));
     }
 
     private BluetoothAdapter adapter() { return app.getSystemService(BluetoothManager.class).getAdapter(); }

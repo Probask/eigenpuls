@@ -130,6 +130,10 @@ class Store {
     const app = native!
     app.on('show', () => { this.hidden = false; this.savePower(); void this.loadInfo() })
     app.on('hide', () => { this.hidden = true; this.savePower(); void this.flush().catch(() => {}) })
+    app.on('pairing', () => {
+      const ask = 'Android fragt nach der Kopplung. Wische oben herunter und bestätige sie'
+      if (this.busy) { this.busy = ask; this.emit() } else this.say(ask)
+    })
     app.on('tick', () => {
       void this.flush().catch(() => {})
       // Der Takt kommt ungenau. Etwas Spielraum, damit nicht jedes zweite Mal ausfällt.

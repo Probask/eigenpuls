@@ -5,6 +5,7 @@ import { toMinutes } from '../analysis/minutes'
 import { NIGHTS_NEEDED, strainTarget } from '../analysis/recovery'
 import { stress } from '../analysis/stress'
 import { clock, duration, shiftDate } from '../analysis/time'
+import { native } from '../native'
 import { bluetoothAvailable } from '../ble/web'
 import { localTips } from '../data/coach'
 import { useStore } from '../store'
@@ -249,6 +250,7 @@ export const PairingHelp = () => (
     <li>Whoop-App ganz schliessen oder Bluetooth am Handy ausschalten. Das Armband hält nur eine Kopplung.</li>
     <li>Mehrmals auf das Armband tippen, bis die LEDs blau blinken.</li>
     <li>Unten verbinden und das Armband in der Liste wählen.</li>
+    {native && <li>Android fragt danach, ob du koppeln willst. Kommt kein Fenster, wische von oben herunter und tippe auf die Anfrage.</li>}
   </ul>
 )
 

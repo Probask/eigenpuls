@@ -5,7 +5,7 @@
 interface Port { send(json: string): void }
 interface Incoming { id?: number; value?: any; error?: string; ev?: string; c?: string; v?: string }
 export interface AppInfo { app: string; apk: string | null }
-export type NativeEvent = 'show' | 'hide' | 'tick' | 'ring' | 'silence'
+export type NativeEvent = 'show' | 'hide' | 'pairing' | 'tick' | 'ring' | 'silence'
 
 const toBase64 = (b: Uint8Array) => btoa(String.fromCharCode(...b))
 const fromBase64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))

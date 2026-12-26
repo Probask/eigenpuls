@@ -89,7 +89,12 @@ def run():
     click('Armband verbinden')
     # Beide Berechtigungen fragt Android beim ersten Verbinden ab, wie bei einer echten Neuinstallation.
     wait('Armband in der Liste', lambda: tap('WHOOP Test') or (tap('Allow') and False), 90)
-    wait('Kopplung bestätigt', lambda: seen('HALLO') or (tap('Pair|Koppeln|Pair & connect') and False), 90)
+    time.sleep(3)
+    shot('1b-kopplung')
+    if not tap('Pair'):
+        sh('cmd statusbar expand-notifications'); time.sleep(2); shot('1c-anfrage')
+    wait('Kopplung bestätigt', lambda: seen('HALLO') or (tap('Pair|Pair . connect|Pairing request.*') and False), 60)
+    sh('cmd statusbar collapse')
     js('location.hash="mehr"')
     wait('Gekoppelt', lambda: 'Gekoppelt' in text() and 'Akku 83' in text(), 60)
     click('Daten vom Armband holen')
