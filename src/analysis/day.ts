@@ -56,5 +56,7 @@ export function analyzeDay(
   day.avgHr = Math.round(mean(today.map((m) => m.hr)))
   day.maxHr = Math.max(...today.map((m) => m.hrMax))
   const awake = today.filter((m) => !blocks.some((b) => m.t >= b.start && m.t < b.end))
-  return { day, workouts: findWorkouts(awake, rest, profile) }
+  const workouts = findWorkouts(awake, rest, profile)
+  for (const w of workouts) w.steps = countSteps(samples.filter((s) => s.t >= w.start && s.t < w.end))
+  return { day, workouts }
 }

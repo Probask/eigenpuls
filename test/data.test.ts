@@ -71,7 +71,7 @@ describe('Speicher', () => {
   })
 
   it('packt verlustfrei und löscht nur alte Sekundendaten', async () => {
-    const s: Sample[] = [{ ...band(600), motion: 0.5, temp: 34.25, steps: 65535, state: 2 }, live(605, []), live(606, [900, 950])]
+    const s: Sample[] = [{ ...band(600), motion: 0.5, temp: 34.25, steps: 65535, state: 2, activity: 1 }, live(605, []), live(606, [900, 950])]
     expect(unpack(pack(600, s))).toEqual(s)
     const db = await Db.open('c')
     await db.addSamples([live(60), live(1300)])

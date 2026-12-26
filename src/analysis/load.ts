@@ -69,24 +69,41 @@ export function countSteps(samples: Sample[]): number | null {
   return seen ? total : null
 }
 
-/** Erkennt Training: mindestens 12 Minuten über 40 Prozent der Pulsreserve, kurze Pausen erlaubt. */
-export function findWorkouts(minutes: Minute[], rest: number, p: Profile): Workout[] {
-  const max = maxHeartRate(p)
-  const limit = rest + 0.4 * (max - rest)
-  const out: Workout[] = []
-  let block: Minute[] = []
-  const flush = () => {
-    while (block.length && block.at(-1)!.hr < limit) block.pop()
-    if (block.length >= 12) out.push(workoutFrom(block, rest, p, 'Training', 'erkannt'))
-    block = []
-  }
+const MIN_MINUTES = 10
+const PAUSE = 4 * 60
+
+/** Abschnitte, in denen eine Bedingung gilt. Pausen bis 4 Minuten zählen mit, solange zwei Drittel aktiv bleiben. */
+function blocksOf(minutes: Minute[], active: (m: Minute) => boolean): Minute[][] {
+  const out: { all: Minute[]; hits: number }[] = []
+  let cur: { all: Minute[]; hits: number } | null = null
+  let gap: Minute[] = []
   for (const m of minutes) {
-    const lastHigh = block.findLast((x) => x.hr >= limit)
-    if (lastHigh && m.t - lastHigh.t > 4 * 60) flush()
-    if (m.hr >= limit || block.length) block.push(m)
+    if (!active(m)) { gap.push(m); continue }
+    if (cur && m.t - cur.all.at(-1)!.t <= PAUSE + 60) { cur.all.push(...gap, m); cur.hits++ }
+    else out.push((cur = { all: [m], hits: 1 }))
+    gap = []
   }
-  flush()
-  return out
+  return out.filter((b) => b.hits >= MIN_MINUTES && b.hits >= (b.all.length * 2) / 3).map((b) => b.all)
+}
+
+/**
+ * Erkennt Aktivitäten ab 10 Minuten. Gehen und Rennen meldet das Armband selbst, unabhängig vom Puls.
+ * Alles andere fällt über den Puls auf: ab 30 Prozent der Reserve, wenn das Armband Bewegung bestätigt,
+ * ohne Bewegungsdaten erst ab 40 Prozent, damit Aufregung im Sitzen kein Training wird.
+ */
+export function findWorkouts(minutes: Minute[], rest: number, p: Profile): Workout[] {
+  const reserve = maxHeartRate(p) - rest
+  const onFoot = blocksOf(minutes, (m) => m.walk + m.run >= 0.5)
+  const used = new Set(onFoot.flat())
+  const other = blocksOf(minutes.filter((m) => !used.has(m)), (m) =>
+    m.hr >= rest + 0.4 * reserve || (m.hr >= rest + 0.3 * reserve && m.motion !== null && m.motion >= 0.08))
+  return [
+    ...onFoot.map((b) => {
+      const running = b.filter((m) => m.run > m.walk).length > b.length / 2
+      return workoutFrom(b, rest, p, running ? 'Laufen' : 'Spazieren', 'erkannt')
+    }),
+    ...other.map((b) => workoutFrom(b, rest, p, 'Aktivität', 'erkannt')),
+  ].sort((a, b) => a.start - b.start)
 }
 
 export function workoutFrom(minutes: Minute[], rest: number, p: Profile, name: string, origin: Workout['origin']): Workout {

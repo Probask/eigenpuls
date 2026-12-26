@@ -10,6 +10,8 @@ interface Block {
   /** Anzahl Schlagabstände je Punkt, die Abstände selbst liegen fortlaufend in rr */
   n: Uint8Array; rr: Uint16Array
   motion: Float32Array; temp: Float32Array; steps: Int32Array; state: Int8Array
+  /** Fehlt in Blöcken aus Version 0.1 */
+  activity?: Int8Array
 }
 
 export function pack(t: number, s: Sample[]): Block {
@@ -24,6 +26,7 @@ export function pack(t: number, s: Sample[]): Block {
     temp: Float32Array.from(s, (x) => x.temp ?? NaN),
     steps: Int32Array.from(s, (x) => x.steps ?? -1),
     state: Int8Array.from(s, (x) => x.state ?? -1),
+    activity: Int8Array.from(s, (x) => x.activity ?? -1),
   }
 }
 
@@ -35,6 +38,7 @@ export function unpack(b: Block): Sample[] {
     if (!Number.isNaN(b.temp[i])) s.temp = b.temp[i]
     if (b.steps[i] >= 0) s.steps = b.steps[i]
     if (b.state[i] >= 0) s.state = b.state[i]
+    if (b.activity && b.activity[i] >= 0) s.activity = b.activity[i]
     return s
   })
 }

@@ -28,6 +28,7 @@ export function More() {
                 {s.strap.clockOk === false && <p class="warn">Die Uhr im Armband stimmt nicht. So speichert es keine Nächte.</p>}
                 <div class="row wrap"><SyncButton /><button onClick={s.disconnect}>Trennen</button></div>
               </>}
+            {s.autoSync && <label class="check"><input type="checkbox" checked onChange={() => s.setAutoSync(false)} />Daten bei jeder Verbindung automatisch holen</label>}
             {s.lastSync && <p class="hint">Zuletzt geholt am {new Date(s.lastSync * 1000).toLocaleString('de-CH')}</p>}
             <details><summary>Verbindungsprotokoll</summary><pre>{s.logLines.join('\n') || 'Noch leer'}</pre></details>
           </Section>

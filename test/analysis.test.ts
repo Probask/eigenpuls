@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { analyzeDay } from '../src/analysis/day'
 import { cleanBeats, coherence, nightHrv, respiratoryRate, rmssd } from '../src/analysis/hrv'
-import { countSteps, strain } from '../src/analysis/load'
+import { countSteps, findWorkouts, strain } from '../src/analysis/load'
 import { alerts, baseline, recovery, sleepNeed } from '../src/analysis/recovery'
+import type { Minute } from '../src/analysis/minutes'
 import { at } from '../src/analysis/time'
 import { random, simulate, type Night } from '../src/data/demo'
 import { DEFAULT_PROFILE, emptyDay, type Day, type Sample } from '../src/types'
@@ -91,7 +92,7 @@ describe('Tagesauswertung an simulierten Daten mit bekannter Wahrheit', () => {
 })
 
 describe('Belastung und Schritte', () => {
-  const hour = (hr: number, n = 60) => Array.from({ length: n }, (_, i) => ({ t: i * 60, hr, hrMax: hr, hrSpread: 0, motion: null, state: null }))
+  const hour = (hr: number, n = 60) => Array.from({ length: n }, (_, i) => ({ t: i * 60, hr, hrMax: hr, hrSpread: 0, motion: null, state: null, walk: 0, run: 0 }))
   it('bleibt zwischen 0 und 21 und wächst mit der Anstrengung', () => {
     expect(strain(hour(60), 55, 190, null)).toBe(0)
     const hard = strain(hour(165), 55, 190, null)
@@ -104,6 +105,26 @@ describe('Belastung und Schritte', () => {
     expect(countSteps([s(0, 65530), s(10, 4), s(20, 14)])).toBe(20)
     expect(countSteps([s(0, 5000), s(10, 3), s(20, 5)])).toBe(2)
     expect(countSteps([{ t: 0, hr: 60, rr: [], src: 'live' }])).toBeNull()
+  })
+})
+
+describe('Aktivitäten', () => {
+  const part = (min: number, hr: number, o: Partial<Minute> = {}) => Array.from({ length: min }, () => ({ hr, hrMax: hr, hrSpread: 2, motion: 0.02, state: 0, walk: 0, run: 0, ...o }))
+  const find = (...parts: ReturnType<typeof part>[]) =>
+    findWorkouts(parts.flat().map((m, i) => ({ ...m, t: i * 60 })), 60, { ...DEFAULT_PROFILE, maxHr: 190 }).map((w) => [w.name, (w.end - w.start) / 60])
+  const walk = { walk: 0.9, motion: 0.3 }, run = { run: 0.9, motion: 0.8 }, busy = { motion: 0.3 }
+
+  it('erkennt einen Spaziergang auch bei tiefem Puls und mit Halt an der Ampel', () => {
+    expect(find(part(30, 70), part(12, 85, walk), part(3, 80), part(12, 85, walk), part(30, 70))).toEqual([['Spazieren', 27]])
+  })
+  it('trennt Weg, Krafttraining und Lauf', () => {
+    expect(find(part(15, 95, walk), part(40, 115, busy), part(20, 150, run))).toEqual([['Spazieren', 15], ['Aktivität', 40], ['Laufen', 20]])
+  })
+  it('meldet weder Haushalt noch Aufregung im Sitzen', () => {
+    expect(find(...Array.from({ length: 10 }, () => [...part(2, 85, walk), ...part(6, 75)]), part(30, 108))).toEqual([])
+  })
+  it('findet Anstrengung auch ohne Bewegungsdaten', () => {
+    expect(find(part(20, 70, { motion: null }), part(25, 140, { motion: null }))).toEqual([['Aktivität', 25]])
   })
 })
 

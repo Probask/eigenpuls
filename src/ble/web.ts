@@ -35,11 +35,23 @@ export class WebStrap {
       filters: [{ services: [UUID.heartRateService] }, { services: [UUID.whoopService] }, { namePrefix: 'WHOOP' }],
       optionalServices: [UUID.heartRateService, UUID.batteryService, UUID.whoopService],
     })
+    this.use(device)
+    await this.link()
+  }
+
+  /** Verbindet ein früher erlaubtes Armband ohne Rückfrage. Nicht jeder Browser merkt sich Geräte. */
+  async resume(): Promise<void> {
+    const known: any[] = (await (navigator as any).bluetooth?.getDevices?.().catch(() => [])) ?? []
+    if (!known.length || this.wanted) return
+    this.use(known[0])
+    await this.link().catch(() => this.lost())
+  }
+
+  private use(device: any) {
     this.disconnect()
     this.device = device
     this.wanted = true
     device.addEventListener('gattserverdisconnected', this.lost)
-    await this.link()
   }
 
   disconnect(): void {
@@ -72,7 +84,7 @@ export class WebStrap {
   private lost = async () => {
     this.session?.close()
     this.session = null
-    this.on.log('Verbindung verloren')
+    this.on.log('Keine Verbindung')
     this.set('verbinde')
     for (let delay = 2_000; this.wanted; delay = Math.min(delay * 2, 60_000)) {
       await wait(delay)

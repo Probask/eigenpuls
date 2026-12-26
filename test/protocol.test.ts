@@ -10,7 +10,7 @@ const NOW = 1_800_000_000
 describe('Paketformat', () => {
   it('liest einen echten gespeicherten Datensatz', () => {
     const s = decodeHistory(WORN, NOW)!
-    expect(s).toMatchObject({ t: 1780916150, hr: 102, rr: [588, 599], steps: 50, state: 0 })
+    expect(s).toMatchObject({ t: 1780916150, hr: 102, rr: [588, 599], steps: 50, state: 0, activity: 0 })
     expect(s.temp).toBeCloseTo(30.57)
     expect(60000 / ((s.rr[0] + s.rr[1]) / 2)).toBeCloseTo(102, -1)
   })

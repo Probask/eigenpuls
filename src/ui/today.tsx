@@ -13,7 +13,7 @@ import { DayTrace, Trend } from './charts'
 import { Confirm, level, longDate, Meter, num, Section, useLoad, VITALS, VitalRow } from './parts'
 import { SleepSummary } from './sleep'
 
-const SPORTS = ['Laufen', 'Velo', 'Kraft', 'Gehen', 'Schwimmen', 'Ballsport', 'Yoga', 'Anderes']
+const SPORTS = ['Laufen', 'Spazieren', 'Radfahren', 'Gewichtheben', 'Schwimmen', 'Tanzen', 'Wandern', 'Ballsport', 'Yoga', 'Aktivität']
 
 export function Today() {
   const s = useStore()
@@ -47,7 +47,7 @@ export function Today() {
       {!!raw?.minutes.length && <div class="trace"><DayTrace minutes={raw.minutes} from={from} to={to} sleep={day?.sleep ?? null} workouts={workouts} /></div>}
       <LiveBar />
 
-      {!day && <Section title="Kein Eintrag"><p>Für diesen Tag liegen keine Daten vor. Verbinde das Armband oder hole die gespeicherten Nächte unter Mehr.</p>{s.lastDay !== date && s.days.at(-1)!.date !== date && <button onClick={() => setDate(s.days.at(-1)!.date)}>Letzten Tag mit Daten ansehen</button>}</Section>}
+      {!day && <Section title="Kein Eintrag"><p>Für diesen Tag liegen keine Daten vor. Verbinde das Armband und hole unter Mehr die gespeicherten Daten.</p>{s.lastDay !== date && s.days.at(-1)!.date !== date && <button onClick={() => setDate(s.days.at(-1)!.date)}>Letzten Tag mit Daten ansehen</button>}</Section>}
       {day && (
         <div class="cols">
           <div>
@@ -116,7 +116,15 @@ function Recovery({ day, days }: { day: Day; days: Day[] }) {
 function LiveBar() {
   const s = useStore()
   const [sport, setSport] = useState(SPORTS[0])
-  if (s.link === 'getrennt' && !s.training) return null
+  if (s.link === 'getrennt' && !s.training) {
+    if (s.demo || !bluetoothAvailable()) return null
+    return (
+      <div class="live">
+        <span class="grow">Armband nicht verbunden{s.autoSync && <small>Es zeichnet weiter auf. Beim Verbinden holt die App alles nach.</small>}</span>
+        <button class="primary" disabled={!!s.busy} onClick={s.connect}>Verbinden</button>
+      </div>
+    )
+  }
   const hr = s.liveHr
   return (
     <div class="live">
@@ -138,7 +146,7 @@ function Workouts({ list }: { list: Workout[] }) {
   const [edit, setEdit] = useState<string | null>(null)
   if (!list.length) return null
   return (
-    <Section title="Training">
+    <Section title="Aktivitäten">
       <ul class="list">
         {list.map((w) => (
           <li key={w.id}>
@@ -149,7 +157,7 @@ function Workouts({ list }: { list: Workout[] }) {
                 <button class="primary">Speichern</button>
                 <button type="button" onClick={() => { s.removeWorkout(w); setEdit(null) }}>Löschen</button>
               </form>
-              : <><button class="plain" onClick={() => setEdit(w.id)}><b>{w.name}</b><small>{clock(w.start)} bis {clock(w.end)}{w.origin === 'erkannt' ? ', automatisch erkannt' : ''}</small></button>
+              : <><button class="plain" onClick={() => setEdit(w.id)}><b>{w.name}</b><small>{clock(w.start)} bis {clock(w.end)}{w.steps ? `, ${w.steps.toLocaleString('de-CH')} Schritte` : ''}{w.origin === 'erkannt' ? ', automatisch erkannt' : ''}</small></button>
                 <span class="right"><b>{num(w.strain, 1)}</b><small>Belastung</small></span>
                 <span class="right"><b>{w.avgHr ?? 'fehlt'}</b><small>Puls</small></span></>}
           </li>
@@ -246,8 +254,9 @@ export const PairingHelp = () => (
 export function SyncButton() {
   const s = useStore()
   if (s.link !== 'gekoppelt' || s.demo) return null
+  if (s.autoSync) return <button disabled={!!s.busy} onClick={s.sync}>{s.syncing ? `${s.syncing.samples.toLocaleString('de-CH')} Messpunkte geholt` : 'Jetzt holen'}</button>
   return (
-    <Confirm label={s.syncing ? `${s.syncing.samples.toLocaleString('de-CH')} Messpunkte geholt` : 'Gespeicherte Nächte holen'} class="primary" disabled={!!s.busy} onYes={s.sync} yes="Ja, Daten holen"
-      question={<p>Was die App geholt hat, darf das Armband löschen. Die Whoop-App bekommt diese Nächte danach nicht mehr. Hast du den Whoop-Export schon gesichert?</p>} />
+    <Confirm label={s.syncing ? `${s.syncing.samples.toLocaleString('de-CH')} Messpunkte geholt` : 'Daten vom Armband holen'} class="primary" disabled={!!s.busy} onYes={() => s.setAutoSync(true)} yes="Ja, ab jetzt automatisch holen"
+      question={<p>Was die App geholt hat, darf das Armband löschen. Die Whoop-App bekommt sie danach nicht mehr. Hast du den Whoop-Export schon gesichert? Danach holt Eigenpuls neue Daten bei jeder Verbindung von selbst.</p>} />
   )
 }

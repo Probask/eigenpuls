@@ -15,6 +15,8 @@ import { DEFAULT_PROFILE, type Day, type JournalEntry, type Profile, type Sample
 
 const KEEP_RAW_DAYS = 90
 const DEMO_DAYS = 21
+/** So oft holt die App bei bestehender Verbindung neue Daten aus dem Armband. */
+const SYNC_EVERY = 1800
 
 export interface Alarm { on: boolean; time: string; windowMin: number }
 export const DEFAULT_QUESTIONS = ['Alkohol getrunken', 'Koffein nach 14 Uhr', 'Spät gegessen', 'Bildschirm im Bett', 'Krank gefühlt']
@@ -40,6 +42,8 @@ class Store {
   battery: number | null = null
   syncing: { samples: number; newest: number | null } | null = null
   lastSync: number | null = null
+  /** Von selbst nachholen, erst nach der ausdrücklichen Zustimmung beim ersten Holen */
+  autoSync = false
   live: Sample[] = []
   training: { start: number; name: string } | null = null
   logLines: string[] = []
@@ -50,9 +54,13 @@ class Store {
   private listeners = new Set<() => void>()
   private noticeTimer = 0
   private oldestSynced = Infinity
+  private syncDue = false
+  private lastTry = 0
 
   strap = new WebStrap({
-    status: (s, name) => { this.link = s; this.linkName = name; if (s === 'getrennt') this.battery = null; this.emit() },
+    status: (s, name) => { this.link = s; this.linkName = name; if (s === 'getrennt') this.battery = null; this.emit()
+      if (s === 'gekoppelt') { this.syncDue = true; setTimeout(() => this.catchUp(), 1500) }
+    },
     sample: (s) => {
       this.live = [...this.live.filter((x) => x.t > s.t - 300), s]
       this.buffer.push(s)
@@ -104,6 +112,8 @@ class Store {
     this.emit()
     setInterval(() => this.flush().catch((e) => this.say(`Speichern gescheitert: ${text(e)}`, true)), 20_000)
     setInterval(() => { if (this.link !== 'getrennt' && !this.demo && !this.busy) this.update(Date.now() / 1000).catch((e) => this.say(text(e), true)) }, 300_000)
+    setInterval(() => this.catchUp(), 15_000)
+    if (this.autoSync) void this.strap.resume().catch(() => {})
     setInterval(() => this.checkAlarm(), 15_000)
     addEventListener('visibilitychange', () => { if (document.hidden) void this.flush().catch(() => {}) })
   }
@@ -117,6 +127,7 @@ class Store {
     this.coach = await this.real.get('coach', DEFAULT_COACH)
     this.alarm = await this.real.get('alarm', this.alarm)
     this.lastSync = await this.real.get('lastSync', null)
+    this.autoSync = await this.real.get('autoSync', false)
     this.training = await this.real.get('training', null)
     this.emit()
   }
@@ -148,7 +159,18 @@ class Store {
   })
   disconnect = () => this.strap.disconnect()
 
-  sync = () => this.run('Hole gespeicherte Nächte', async () => {
+  /** Holt nach jedem Verbinden und danach halbstündlich, was das Armband inzwischen gespeichert hat. */
+  private catchUp() {
+    const now = Date.now() / 1000
+    if (!this.autoSync || this.demo || this.busy || this.link !== 'gekoppelt') return
+    if (!this.syncDue && now - this.lastTry < SYNC_EVERY) return
+    void this.sync()
+  }
+  setAutoSync = async (on: boolean) => { await this.real.set('autoSync', on); this.autoSync = on; this.syncDue = on; this.emit(); this.catchUp() }
+
+  sync = () => this.run('Hole Daten vom Armband', async () => {
+    this.syncDue = false
+    this.lastTry = Date.now() / 1000
     this.oldestSynced = Infinity
     this.syncing = { samples: 0, newest: null }
     try {

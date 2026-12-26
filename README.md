@@ -19,7 +19,7 @@ Als Datei am Computer: `npm install && npm run build`, danach `dist/index.html` 
 1. Zuerst den Datenexport bei Whoop anfordern und in Eigenpuls laden.
 2. Whoop-App schliessen oder Bluetooth am Handy ausschalten. Das Armband hält nur eine Kopplung.
 3. Mehrmals auf das Armband tippen, bis die LEDs blau blinken.
-4. In Eigenpuls "Armband verbinden" wählen, dann unter Mehr "Gespeicherte Nächte holen".
+4. In Eigenpuls "Armband verbinden" wählen, dann unter Mehr "Daten vom Armband holen". Danach geschieht das bei jeder Verbindung von selbst.
 
 Lehnt das Armband die Kopplung ab, bleibt der Live-Puls. Dann zählt nur, was bei offener App aufgezeichnet wird. Das kommt laut NOOP je nach Firmware vor. Das Verbindungsprotokoll unter Mehr zeigt, woran es liegt.
 
@@ -27,7 +27,7 @@ Lehnt das Armband die Kopplung ab, bleibt der Live-Puls. Dann zählt nur, was be
 
 ## Was die App kann
 
-Erholung, HRV, Ruhepuls, Atemfrequenz, Hauttemperatur, Schlaf mit geschätzten Phasen, Schlafbedarf, Belastung, Pulszonen, Kalorien, Schritte, Training (von Hand und automatisch), Anspannung, Tagebuch mit Auswirkung auf die Erholung, Wochenvergleich, Hinweise bei auffälligen Werten, Arzt-Report, Atemübung, Wecker im leichten Schlaf, KI-Coach mit Gemini oder Claude (eigener API-Schlüssel), Whoop-Import (deutscher und englischer Export), Sicherung und CSV.
+Erholung, HRV, Ruhepuls, Atemfrequenz, Hauttemperatur, Schlaf mit geschätzten Phasen, Schlafbedarf, Belastung, Pulszonen, Kalorien, Schritte, Aktivitäten (Spazieren, Laufen und andere automatisch erkannt, auch ohne Verbindung zum Handy aufgezeichnet), Anspannung, Tagebuch mit Auswirkung auf die Erholung, Wochenvergleich, Hinweise bei auffälligen Werten, Arzt-Report, Atemübung, Wecker im leichten Schlaf, KI-Coach mit Gemini oder Claude (eigener API-Schlüssel), Whoop-Import (deutscher und englischer Export), Sicherung und CSV.
 
 ## Grenzen
 

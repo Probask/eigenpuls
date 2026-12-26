@@ -15,6 +15,8 @@ export interface Sample {
   steps?: number
   /** Zustand laut Armband: 0 wach, 1 ruhig, 2 schläft, 3 auf */
   state?: number
+  /** Bewegungsart laut Armband: 0 steht, 1 geht, 2 rennt */
+  activity?: number
 }
 
 export type Stage = 'wach' | 'leicht' | 'tief' | 'rem'
@@ -42,6 +44,7 @@ export interface Workout {
   maxHr: number | null
   strain: number | null
   kcal: number | null
+  steps?: number | null
   origin: 'whoop' | 'manuell' | 'erkannt'
   /** Von Hand gelöscht. Bleibt gespeichert, damit es nicht erneut erkannt wird. */
   hidden?: boolean

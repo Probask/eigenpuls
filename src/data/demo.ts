@@ -47,9 +47,9 @@ export function simulate(from: number, to: number, n: Night, training: [number, 
       rr.push(ms)
       beat += ms / 1000
     }
-    if (!asleep) steps += inTraining ? 2 : rnd() < 0.09 ? 1 : 0
+    if (!asleep) steps += inTraining ? (rnd() < 0.6 ? 3 : 2) : rnd() < 0.09 ? 1 : 0
     const s: Sample = { t, hr: Math.round(hr), rr, src: n.band ? 'band' : 'live' }
-    if (n.band) Object.assign(s, { motion, temp: asleep ? n.temp : n.temp - 1.5, steps: steps & 0xffff, state: 0 })
+    if (n.band) Object.assign(s, { motion, temp: asleep ? n.temp : n.temp - 1.5, steps: steps & 0xffff, state: 0, activity: inTraining ? 2 : 0 })
     out.push(s)
   }
   return out

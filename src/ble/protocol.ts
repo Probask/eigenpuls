@@ -160,6 +160,8 @@ export function decodeHistory(f: Uint8Array, now = Date.now() / 1000): Sample | 
     temp: within(v.getUint16(73, true) / 100, 5, 45),
     steps: v.getUint16(57, true),
     state: (f[81] >> 4) & 3,
+    // Andere Werte heissen "unbekannt".
+    ...(f[63] <= 2 && { activity: f[63] }),
   }
 }
 
