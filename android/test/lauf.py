@@ -40,11 +40,16 @@ def shot(name):
 
 def tap(pattern):
     sh('uiautomator dump /sdcard/u.xml >/dev/null')
-    for n in ET.fromstring(sh('cat /sdcard/u.xml')).iter('node'):
-        if re.fullmatch(pattern, n.get('text') or '', re.I):
-            x1, y1, x2, y2 = map(int, re.findall(r'\d+', n.get('bounds')))
+    nodes = [(n.get('text') or '', n.get('bounds')) for n in ET.fromstring(sh('cat /sdcard/u.xml')).iter('node')]
+    # Auf dem trägen Testrechner meldet Android gern fremde Apps als hängend. Erst wegtippen.
+    if any("isn't responding" in t for t, _ in nodes):
+        pattern = 'Wait'
+    for t, bounds in nodes:
+        if re.fullmatch(pattern, t, re.I):
+            x1, y1, x2, y2 = map(int, re.findall(r'\d+', bounds))
             sh(f'input tap {(x1 + x2) // 2} {(y1 + y2) // 2}')
-            return True
+            return pattern != 'Wait'
+    print('    sichtbar:', [t for t, _ in nodes if t][:12], flush=True)
 
 
 def js(code):
@@ -88,7 +93,7 @@ def run():
 
     click('Armband verbinden')
     # Beide Berechtigungen fragt Android beim ersten Verbinden ab, wie bei einer echten Neuinstallation.
-    wait('Armband in der Liste', lambda: tap('WHOOP Test') or (tap('Allow') and False), 90)
+    wait('Armband in der Liste', lambda: tap('WHOOP Test') or (tap('Allow') and False), 180)
     time.sleep(3)
     shot('1b-kopplung')
     if not tap('Pair'):
