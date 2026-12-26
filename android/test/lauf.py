@@ -39,7 +39,8 @@ def shot(name):
 
 
 def tap(pattern):
-    sh('uiautomator dump /sdcard/u.xml >/dev/null')
+    if 'dumped' not in sh('uiautomator dump /sdcard/u.xml 2>&1', check=False):
+        return False  # Bild gerade in Bewegung
     nodes = [(n.get('text') or '', n.get('bounds')) for n in ET.fromstring(sh('cat /sdcard/u.xml')).iter('node')]
     # Auf dem trägen Testrechner meldet Android gern fremde Apps als hängend. Erst wegtippen.
     if any("isn't responding" in t for t, _ in nodes):
@@ -96,9 +97,12 @@ def run():
     wait('Armband in der Liste', lambda: tap('WHOOP Test') or (tap('Allow') and False), 180)
     time.sleep(3)
     shot('1b-kopplung')
-    if not tap('Pair'):
-        sh('cmd statusbar expand-notifications'); time.sleep(2); shot('1c-anfrage')
-    wait('Kopplung bestätigt', lambda: seen('HALLO') or (tap('Pair|Pair . connect|Pairing request.*') and False), 60)
+    def confirm():
+        if seen('HALLO'):
+            return True
+        if not tap('Pair|Pair . connect|Pairing request.*'):
+            sh('cmd statusbar expand-notifications')
+    wait('Kopplung bestätigt', confirm, 120)
     sh('cmd statusbar collapse')
     js('location.hash="mehr"')
     wait('Gekoppelt', lambda: 'Gekoppelt' in text() and 'Akku 83' in text(), 60)
