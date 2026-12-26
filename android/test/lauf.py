@@ -144,7 +144,8 @@ finally:
     try:
         shot('zuletzt')
         sh('uiautomator dump /sdcard/u.xml', check=False)
-        open(f'{OUT}/logcat.txt', 'w').write(adb('logcat', '-d', '-t', '4000', check=False))
-        print(subprocess.run(f"grep -E 'Eigenpuls|AndroidRuntime|chromium' {OUT}/logcat.txt | tail -60; echo ---; tail -60 {OUT}/armband.log", shell=True, capture_output=True, text=True).stdout)
+        open(f'{OUT}/logcat.txt', 'w').write(adb('logcat', '-d', check=False))
+        print('ABSTÜRZE', adb('logcat', '-b', 'crash', '-d', check=False)[-5000:])
+        print(subprocess.run(f"grep -aE 'Eigenpuls|eigenpuls|chromium' {OUT}/logcat.txt | grep -v uiautomator | cut -c1-300 | tail -90; echo ---; tail -60 {OUT}/armband.log", shell=True, capture_output=True, text=True).stdout)
     finally:
         strap.kill()
