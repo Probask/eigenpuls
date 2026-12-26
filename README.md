@@ -4,7 +4,9 @@ App für die Whoop 5 ohne Abo und ohne Cloud. Sie verbindet sich per Bluetooth d
 
 ## Starten
 
-`npm install && npm run build`, danach `dist/index.html` in Chrome oder Edge öffnen. Die App ist eine einzige Datei und braucht keinen Server.
+Am Handy: https://probask.github.io/eigenpuls/ in Chrome auf Android öffnen, im Menü "Zum Startbildschirm hinzufügen" wählen. Alle Messwerte bleiben auf dem Handy, die Adresse liefert nur das Programm.
+
+Als Datei am Computer: `npm install && npm run build`, danach `dist/index.html` in Chrome oder Edge öffnen. Die App ist eine einzige Datei und braucht keinen Server.
 
 | Gerät | Geht es? |
 |---|---|
