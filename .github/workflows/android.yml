@@ -1,7 +1,7 @@
 name: Android-App
 on:
   push:
-    paths: ['android/**', '.github/workflows/android.yml']
+    paths: ['android/**', 'src/**', 'package.json', '.github/workflows/android.yml']
 
 permissions:
   contents: read
