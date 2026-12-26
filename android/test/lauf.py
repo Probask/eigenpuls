@@ -133,12 +133,12 @@ def run():
     now = sh('date +%H:%M').strip()
     h, m = map(int, now.split(':')); m += 2; h, m = (h + m // 60) % 24, m % 60
     js(f'new Promise(r=>{{EigenpulsNative.send(JSON.stringify({{id:99999,op:"alarm",on:true,time:"{h:02}:{m:02}"}}));setTimeout(r,500)}})')
-    wait('Wecker klingelt', lambda: 'wecker' in sh(f'dumpsys notification --noredact | grep -A3 "pkg={APP} .*id=2"'), 200)
+    wait('Wecker klingelt', lambda: f'|{APP}|2|' in sh('cmd notification list'), 200)
     sh(f'am start -W -n {APP}/.MainActivity')
     wait('Weckbild', lambda: 'Ich bin wach' in text())
     shot('4-wecker')
     click('Ich bin wach')
-    wait('Wecker still', lambda: f'pkg={APP} user=UserHandle{{0}} id=2' not in sh('dumpsys notification --noredact'))
+    wait('Wecker still', lambda: f'|{APP}|2|' not in sh('cmd notification list'))
 
     # Neustart des Handys, App wird nie geöffnet
     n = seen('HOLEN fertig')
