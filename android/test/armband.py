@@ -14,6 +14,7 @@ from bumble.pairing import PairingConfig, PairingDelegate
 from bumble.transport import open_transport
 
 WORN = bytes.fromhex('aa01740001003fb12f1280733d8401b69f266a66460066025a0265020000000000007b0a8d656463ff0012163cf6a439bf2924fd3ed763fe3e3200aa000000000000000000f7000901f10b0007010c020c00000000000000000000000000000000000000000000000100656f1e1e0000009d61a7c00000003e862817')
+HELLO = bytes.fromhex('aa0108000001e67123019101363e5c8d')
 W = lambda n: UUID(f'fd4b000{n}-cce1-4033-93ce-002d5875f58a')
 
 
@@ -74,7 +75,7 @@ class Strap:
 
     def command(self, connection, d):
         cmd, seq = d[10], d[9]
-        if len(d) == 16:
+        if d == HELLO:
             log('HALLO gekoppelt')
             return
         log('BEFEHL', cmd)

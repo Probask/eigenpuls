@@ -227,6 +227,7 @@ class Store {
     this.syncing = { samples: 0, newest: null }
     try {
       const r = await this.strap.sync()
+      if (!r.complete && !r.samples) throw new Error('Das Armband hat keine Daten geschickt. Die App versucht es später wieder')
       this.lastSync = Date.now() / 1000
       await this.real.set('lastSync', this.lastSync)
       this.tellNative()
