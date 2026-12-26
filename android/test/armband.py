@@ -109,7 +109,9 @@ class Strap:
 async def main(transport):
     async with await open_transport(transport) as (source, sink):
         device = Device.with_hci('WHOOP Test', Address('F0:F1:F2:F3:F4:F5'), source, sink)
-        device.pairing_config_factory = lambda c: PairingConfig(sc=True, mitm=False, bonding=True, delegate=PairingDelegate())
+        device.pairing_config_factory = lambda c: PairingConfig(sc=True, mitm=False, bonding=True, delegate=PairingDelegate(
+            # Ohne eigenen Adress-Schlüssel, sonst sucht Android nach einer wechselnden Adresse, die hier niemand sendet.
+            local_responder_key_distribution=PairingDelegate.KeyDistribution.DISTRIBUTE_ENCRYPTION_KEY))
         strap = Strap(device)
         data = bytes(AdvertisingData([(AdvertisingData.COMPLETE_LOCAL_NAME, b'WHOOP Test'), (AdvertisingData.FLAGS, b'\x06')]))
         device.advertising_data = data

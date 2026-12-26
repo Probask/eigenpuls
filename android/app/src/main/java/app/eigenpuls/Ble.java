@@ -114,7 +114,10 @@ final class Ble {
         open();
     }
 
-    /** Mit auto wartet Android selbst stromsparend, bis das Armband wieder in der Nähe ist. */
+    /**
+     * Erst zweimal direkt, dann überlässt auto es Android, stromsparend auf das Armband zu warten.
+     * Nur zu warten reicht nicht: Steht die Funkverbindung noch von einer anderen App, meldet Android nichts.
+     */
     private void open() {
         close();
         if (connectId == 0) return;
@@ -126,7 +129,7 @@ final class Ble {
             if (d.getBondState() == BluetoothDevice.BOND_NONE && d.getType() == BluetoothDevice.DEVICE_TYPE_UNKNOWN && Build.VERSION.SDK_INT >= 33) {
                 d = adapter().getRemoteLeDevice(address, BluetoothDevice.ADDRESS_TYPE_RANDOM);
             }
-            gatt = d.connectGatt(app, auto, new Callback(), BluetoothDevice.TRANSPORT_LE);
+            gatt = d.connectGatt(app, auto && tries >= 2, new Callback(), BluetoothDevice.TRANSPORT_LE);
         } catch (SecurityException e) {
             failConnect("Die Berechtigung für Bluetooth fehlt");
             return;
@@ -143,7 +146,7 @@ final class Ble {
 
     /** Beim regelmässigen Aufwachen: ein hängengebliebener Versuch wird neu gestartet. */
     void nudge() {
-        if (connectId > 0 && System.currentTimeMillis() - since > STUCK_MS) open();
+        if (connectId > 0 && System.currentTimeMillis() - since > STUCK_MS) { tries = 0; open(); }
     }
 
     private void close() {
