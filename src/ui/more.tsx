@@ -60,6 +60,8 @@ export function More() {
   )
 }
 
+declare const __VERSION__: string
+
 function AppSection() {
   const s = useStore()
   if (!native) {
@@ -74,7 +76,7 @@ function AppSection() {
   }
   return (
     <Section title="App" aside={s.app && <span>Version {s.app.app}</span>}>
-      <p>Neue Versionen der Oberfläche und Auswertung lädt die App von selbst.</p>
+      <p>Neue Versionen der Oberfläche und Auswertung lädt die App von selbst. Gerade läuft {__VERSION__}.</p>
       <div class="row wrap">
         {s.app?.apk && <button class="primary" disabled={!!s.busy} onClick={s.installUpdate}>Version {s.app.apk} installieren</button>}
         <button disabled={!!s.busy} onClick={s.checkUpdate}>Jetzt nach Updates suchen</button>

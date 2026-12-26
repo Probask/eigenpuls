@@ -1,5 +1,5 @@
 """Ganzer Ablauf auf einem virtuellen Android: koppeln, holen, Hintergrund, Neustart, Wecker."""
-import json, os, re, subprocess, sys, time, urllib.request
+import json, os, re, subprocess, sys, time, urllib.request, zipfile
 import xml.etree.ElementTree as ET
 
 import websocket
@@ -84,6 +84,11 @@ def run():
     # Der virtuelle Rechner ist langsam, Meldungen über träge Fremd-Apps verdecken sonst das Bild.
     sh('settings put global hide_error_dialogs 1')
     wait('Startbildschirm ruhig', lambda: float(sh('cat /proc/loadavg').split()[0]) < 6, 150)
+    # Die ausgelieferte, signierte Fassung muss sich installieren lassen und starten.
+    adb('install', 'public/eigenpuls.apk')
+    sh(f'am start -W -n {APP}/.MainActivity')
+    wait('Signierte APK startet', lambda: tap('nur nachsehen') or 'Dein Puls' in sh('cat /sdcard/u.xml'), 120)
+    adb('uninstall', APP)
     adb('install', '-r', sys.argv[1])
     sh(f'dumpsys deviceidle whitelist +{APP}')
     sh(f'am start -W -n {APP}/.MainActivity')
@@ -152,6 +157,15 @@ def run():
     print('Protokoll:', js('document.querySelector("details pre").textContent'))
     r = js('new Promise(r=>{const o=__eigenpuls;__eigenpuls=b=>{o(b);const m=b.find(x=>x.id===88888);if(m)r(JSON.stringify(m))};EigenpulsNative.send(\'{"id":88888,"op":"update"}\')})')
     print('Update-Prüfung:', r)
+    assert 'error' not in r
+    # Unterscheidet sich die veröffentlichte Seite von der eingebauten, muss die App sie von selbst übernommen haben.
+    with zipfile.ZipFile(sys.argv[1]) as z:
+        built_in = z.read('assets/index.html')
+    online = urllib.request.urlopen('https://probask.github.io/eigenpuls/index.html', timeout=30).read()
+    version = lambda page: re.search(rb'Gerade l.{1,8}uft [^0-9]*([0-9.]+[0-9])', page).group(1).decode()
+    print('Eingebaut:', version(built_in), 'veröffentlicht:', version(online))
+    js('location.hash="mehr"')
+    wait('Veröffentlichte Oberfläche läuft', lambda: f'Gerade läuft {version(online)}.' in text(), 30)
     shot('5-mehr')
 
 
