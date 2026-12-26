@@ -1,4 +1,5 @@
-/** Anbindung an Web Bluetooth (Chrome und Edge auf Windows, Mac, Linux und Android). */
+/** Verbindungsablauf über Web Bluetooth oder, in der Android-App, über deren gleich aufgebaute Brücke. */
+import { bluetooth, native } from '../native'
 import type { Sample } from '../types'
 import { UUID, parseHeartRate } from './protocol'
 import { StrapSession, type SyncResult } from './session'
@@ -14,10 +15,11 @@ export interface StrapEvents {
   log(line: string): void
 }
 
-export const bluetoothAvailable = () => typeof navigator !== 'undefined' && 'bluetooth' in navigator
+export const bluetoothAvailable = () => !!bluetooth
 
 const bytes = (v: DataView) => new Uint8Array(v.buffer.slice(v.byteOffset, v.byteOffset + v.byteLength))
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
+const MAX_REFUSED = 3
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 export class WebStrap {
@@ -25,23 +27,32 @@ export class WebStrap {
   private device: any = null
   private session: StrapSession | null = null
   private wanted = false
+  private pulse: any = null
+  private pulseOn = true
+  /** Hintereinander abgelehnte Kopplungen. Danach nicht weiter bedrängen, bis die Person neu verbindet. */
+  private refused = 0
   status: LinkStatus = 'getrennt'
 
   constructor(private on: StrapEvents) {}
 
   /** Muss direkt aus einem Klick kommen, sonst verweigert der Browser die Geräteauswahl. */
   async connect(): Promise<void> {
-    const device = await (navigator as any).bluetooth.requestDevice({
+    const device = await bluetooth.requestDevice({
       filters: [{ services: [UUID.heartRateService] }, { services: [UUID.whoopService] }, { namePrefix: 'WHOOP' }],
       optionalServices: [UUID.heartRateService, UUID.batteryService, UUID.whoopService],
     })
     this.use(device)
-    await this.link()
+    try {
+      await this.link()
+    } catch (e) {
+      this.disconnect()
+      throw e
+    }
   }
 
   /** Verbindet ein früher erlaubtes Armband ohne Rückfrage. Nicht jeder Browser merkt sich Geräte. */
   async resume(): Promise<void> {
-    const known: any[] = (await (navigator as any).bluetooth?.getDevices?.().catch(() => [])) ?? []
+    const known: any[] = (await bluetooth?.getDevices?.().catch(() => [])) ?? []
     if (!known.length || this.wanted) return
     this.use(known[0])
     await this.link().catch(() => this.lost())
@@ -51,6 +62,7 @@ export class WebStrap {
     this.disconnect()
     this.device = device
     this.wanted = true
+    this.refused = 0
     device.addEventListener('gattserverdisconnected', this.lost)
   }
 
@@ -68,7 +80,8 @@ export class WebStrap {
 
   sync(): Promise<SyncResult> {
     if (!this.session) throw new Error('Das Armband ist nicht gekoppelt')
-    return this.session.syncHistory()
+    void native?.call('fast', { on: true })
+    return this.session.syncHistory().finally(() => { void native?.call('fast', { on: false }) })
   }
 
   buzz(pulses: number): Promise<void> {
@@ -76,12 +89,30 @@ export class WebStrap {
     return this.session.buzz(pulses)
   }
 
+  /** Im Hintergrund spart die App den Live-Puls, solange das Armband selbst aufzeichnet. */
+  async setPulse(on: boolean): Promise<void> {
+    if (!this.pulse || on === this.pulseOn) return
+    this.pulseOn = on
+    await (on ? this.pulse.startNotifications() : this.pulse.stopNotifications())
+  }
+
   private set(s: LinkStatus) {
     this.status = s
     this.on.status(s, this.device?.name ?? null)
   }
 
+  /** Bricht die Verbindung mitten im Aufbau wieder ab, darf keine zweite Schleife anlaufen. */
+  private relinking = false
+  private drops = 0
+
   private lost = async () => {
+    this.drops++
+    if (this.relinking) return
+    this.relinking = true
+    try { await this.relink() } finally { this.relinking = false }
+  }
+
+  private async relink() {
     this.session?.close()
     this.session = null
     this.on.log('Keine Verbindung')
@@ -90,11 +121,13 @@ export class WebStrap {
       await wait(delay)
       if (!this.wanted) return
       try {
+        const before = this.drops
         await this.link()
-        return
+        if (this.drops === before) return
+        this.set('verbinde')
       } catch (e) {
         this.on.log(`Neuer Versuch gescheitert: ${message(e)}`)
-        this.set('verbinde')
+        if (this.wanted) this.set('verbinde')
       }
     }
   }
@@ -110,6 +143,8 @@ export class WebStrap {
       if (m && m.hr > 0) this.on.sample({ t: Math.floor(Date.now() / 1000), hr: m.hr, rr: m.rr, src: 'live' })
     }
     await hr.startNotifications()
+    this.pulse = hr
+    this.pulseOn = true
     this.set('live')
     this.on.log('Live-Puls läuft')
 
@@ -125,6 +160,10 @@ export class WebStrap {
       service = await gatt.getPrimaryService(UUID.whoopService)
     } catch {
       this.on.log('Kein Whoop-5-Dienst gefunden, es bleibt beim Live-Puls')
+      return
+    }
+    if (this.refused >= MAX_REFUSED) {
+      this.on.log('Kopplung mehrmals abgelehnt, es bleibt beim Live-Puls bis zum nächsten Verbinden von Hand')
       return
     }
     const session = new StrapSession(
@@ -143,9 +182,11 @@ export class WebStrap {
     try {
       await session.open()
       this.session = session
+      this.refused = 0
       this.set('gekoppelt')
     } catch (e) {
       session.close()
+      this.refused++
       this.on.log(`Kopplung abgelehnt: ${message(e)}`)
     }
   }

@@ -6,3 +6,8 @@ eigenpuls-sicherung-*.json
 eigenpuls-*.csv
 my_whoop_data*
 *.zip
+android/.gradle/
+android/**/build/
+android/local.properties
+*.keystore
+*.p12

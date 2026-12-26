@@ -3,6 +3,8 @@ import { useEffect, useState } from 'preact/hooks'
 import { baseline, zScore, type Vital } from '../analysis/recovery'
 import { round } from '../analysis/stats'
 import { at } from '../analysis/time'
+import { native } from '../native'
+import { store } from '../store'
 import type { Day } from '../types'
 
 export const VITALS: { key: Vital; name: string; unit: string; digits: number }[] = [
@@ -89,6 +91,10 @@ export function useLoad<T>(load: () => Promise<T>, key: string): T | null {
 }
 
 export function download(name: string, content: string, type: string) {
+  if (native) {
+    native.call<boolean>('save', { name, type, text: content }).then((ok) => { if (ok) store.say('Gespeichert') }, (e) => store.say(e.message, true))
+    return
+  }
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([content], { type }))
   a.download = name

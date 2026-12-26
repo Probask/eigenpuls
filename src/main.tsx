@@ -2,6 +2,7 @@ import '@fontsource-variable/schibsted-grotesk/wght.css'
 import './ui/style.css'
 import { render } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
+import { native } from './native'
 import { store, useStore } from './store'
 import { Coach } from './ui/coach'
 import { History } from './ui/history'
@@ -45,7 +46,7 @@ store.start().then(
 )
 
 // Auf einer Webadresse lässt sich die App installieren und startet ohne Internet. Als Datei ist das unnötig.
-if (location.protocol === 'https:' && 'serviceWorker' in navigator) {
+if (!native && location.protocol === 'https:' && 'serviceWorker' in navigator) {
   const link = Object.assign(document.createElement('link'), { rel: 'manifest', href: './manifest.webmanifest' })
   document.head.append(link)
   navigator.serviceWorker.register('./sw.js').catch(() => {})

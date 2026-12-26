@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks'
 import { alerts, baseline } from '../analysis/recovery'
 import { mean } from '../analysis/stats'
 import { dateKey, duration, shiftDate } from '../analysis/time'
+import { native } from '../native'
 import { useStore } from '../store'
 import type { Day } from '../types'
 import { Trend } from './charts'
@@ -116,7 +117,7 @@ export function Report({ onBack }: { onBack: () => void }) {
       <div class="row noprint">
         <button onClick={onBack}>Zurück</button>
         <div class="segments" role="group" aria-label="Zeitraum">{[30, 90].map((k) => <button key={k} aria-pressed={k === n} onClick={() => setN(k)}>{k} Tage</button>)}</div>
-        <button class="primary" onClick={() => print()}>Drucken oder als PDF sichern</button>
+        <button class="primary" onClick={() => (native ? void native.call('print') : print())}>Drucken oder als PDF sichern</button>
       </div>
       <h1>Bericht für die Arztpraxis</h1>
       <p>{days.length ? `${longDate(days[0].date)} bis ${longDate(days.at(-1)!.date)}` : 'Keine Daten in diesem Zeitraum'}. {sources.includes('demo') && <b>Künstliche Demodaten.</b>}</p>

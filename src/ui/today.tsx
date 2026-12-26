@@ -46,6 +46,7 @@ export function Today() {
 
       {!!raw?.minutes.length && <div class="trace"><DayTrace minutes={raw.minutes} from={from} to={to} sleep={day?.sleep ?? null} workouts={workouts} /></div>}
       <LiveBar />
+      {s.link === 'gekoppelt' && !s.autoSync && <SyncButton />}
 
       {!day && <Section title="Kein Eintrag"><p>Für diesen Tag liegen keine Daten vor. Verbinde das Armband und hole unter Mehr die gespeicherten Daten.</p>{s.lastDay !== date && s.days.at(-1)!.date !== date && <button onClick={() => setDate(s.days.at(-1)!.date)}>Letzten Tag mit Daten ansehen</button>}</Section>}
       {day && (

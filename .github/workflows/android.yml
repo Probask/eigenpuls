@@ -1,0 +1,87 @@
+name: Android-App
+on:
+  push:
+    paths: ['android/**', '.github/workflows/android.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  bauen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci && npm run build
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - run: gradle --no-daemon lintDebug assembleDebug assembleRelease
+        working-directory: android
+      - run: |
+          mkdir aus
+          cp android/app/build/outputs/apk/debug/app-debug.apk aus/
+          cp android/app/build/outputs/apk/release/app-release-unsigned.apk aus/
+          sha256sum aus/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: aus
+
+  # Virtuelles Android mit einem nachgebauten Armband im simulierten Funknetz
+  pruefen:
+    needs: bauen
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+          path: aus
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install bumble websocket-client
+      - name: KVM freigeben
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: python android/test/lauf.py aus/app-debug.apk bilder
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bilder
+          path: bilder
+
+  # Die Signatur geschieht ausserhalb des öffentlichen Repos, darum die unsignierte APK zum Abholen.
+  ablegen:
+    needs: [bauen, pruefen]
+    if: always() && needs.bauen.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: ablage
+      - run: |
+          cd ablage && rm -f apk/app-debug.apk bilder/logcat.txt
+          git init -q -b android-bau && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Bau von $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" android-bau

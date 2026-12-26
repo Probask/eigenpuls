@@ -6,6 +6,7 @@ import { toMinutes } from './analysis/minutes'
 import { findSleep } from './analysis/sleep'
 import { at, clock, dateKey, shiftDate } from './analysis/time'
 import { WebStrap, type LinkStatus } from './ble/web'
+import { native, type AppInfo } from './native'
 import { DEFAULT_COACH, type CoachSettings } from './data/coach'
 import { journalEffects, mergeDays, recompute } from './data/compute'
 import { Db, type Backup } from './data/db'
@@ -47,6 +48,8 @@ class Store {
   live: Sample[] = []
   training: { start: number; name: string } | null = null
   logLines: string[] = []
+  /** Nur in der Android-App */
+  app: AppInfo | null = null
 
   db!: Db
   private real!: Db
@@ -56,17 +59,19 @@ class Store {
   private oldestSynced = Infinity
   private syncDue = false
   private lastTry = 0
+  private hidden = false
 
   strap = new WebStrap({
     status: (s, name) => { this.link = s; this.linkName = name; if (s === 'getrennt') this.battery = null; this.emit()
-      if (s === 'gekoppelt') { this.syncDue = true; setTimeout(() => this.catchUp(), 1500) }
+      if (s === 'gekoppelt') { this.syncDue = true; setTimeout(() => { this.catchUp(); this.savePower() }, 1500) }
+      this.tellNative()
     },
     sample: (s) => {
       this.live = [...this.live.filter((x) => x.t > s.t - 300), s]
       this.buffer.push(s)
       this.emit()
     },
-    battery: (p) => { this.battery = p; this.emit() },
+    battery: (p) => { this.battery = p; this.emit(); this.tellNative() },
     save: async (samples, raw) => {
       await this.real.addSamples(samples, raw)
       for (const s of samples) this.oldestSynced = Math.min(this.oldestSynced, s.t)
@@ -113,10 +118,53 @@ class Store {
     setInterval(() => this.flush().catch((e) => this.say(`Speichern gescheitert: ${text(e)}`, true)), 20_000)
     setInterval(() => { if (this.link !== 'getrennt' && !this.demo && !this.busy) this.update(Date.now() / 1000).catch((e) => this.say(text(e), true)) }, 300_000)
     setInterval(() => this.catchUp(), 15_000)
-    if (this.autoSync) void this.strap.resume().catch(() => {})
+    if (native) this.startNative()
+    if (this.autoSync || native) void this.strap.resume().catch(() => {})
     setInterval(() => this.checkAlarm(), 15_000)
     addEventListener('visibilitychange', () => { if (document.hidden) void this.flush().catch(() => {}) })
   }
+
+  // Android-App
+
+  private startNative() {
+    const app = native!
+    app.on('show', () => { this.hidden = false; this.savePower(); void this.loadInfo() })
+    app.on('hide', () => { this.hidden = true; this.savePower(); void this.flush().catch(() => {}) })
+    app.on('tick', () => {
+      void this.flush().catch(() => {})
+      // Der Takt kommt ungenau. Etwas Spielraum, damit nicht jedes zweite Mal ausfällt.
+      if (Date.now() / 1000 - this.lastTry > SYNC_EVERY / 2) this.syncDue = true
+      this.catchUp()
+    })
+    app.on('ring', () => { this.set({ ringing: true }); if (this.strap.canSync) this.strap.buzz(4).catch(() => {}) })
+    app.on('silence', () => this.set({ ringing: false }))
+    void app.call('ready')
+    void app.call('alarm', { on: this.alarm.on, time: this.alarm.time })
+    this.tellNative()
+    void this.loadInfo()
+  }
+  private async loadInfo() { this.app = await native!.call<AppInfo>('info'); this.emit() }
+
+  /** Ohne Fenster reicht, was das Armband selbst speichert. Training und Wecker brauchen den Puls sofort. */
+  private savePower() {
+    if (!native || this.link !== 'gekoppelt') return
+    void this.strap.setPulse(!this.hidden || !!this.training || this.alarm.on).catch(() => {})
+  }
+
+  private tellNative() {
+    if (!native) return
+    const text = this.link === 'getrennt' ? 'Kein Armband verbunden' : this.link === 'verbinde' ? 'Wartet auf das Armband'
+      : [this.link === 'gekoppelt' ? 'Armband verbunden' : 'Nur Live-Puls', this.battery !== null && `Akku ${this.battery} %`, this.lastSync && `Daten bis ${clock(this.lastSync)}`].filter(Boolean).join(', ')
+    void native.call('status', { text })
+  }
+
+  checkUpdate = () => this.run('Suche nach Updates', async () => {
+    const r = await native!.call<string>('update')
+    await this.loadInfo()
+    if (r === 'neu') { await this.flush(); await native!.call('reload'); return 'Neue Version geladen' }
+    return this.app?.apk ? `Version ${this.app.apk} ist bereit` : 'Alles aktuell'
+  })
+  installUpdate = () => this.run('Lade die neue Version', async () => { await native!.call('install') })
 
   private async load() {
     this.days = mergeDays(await this.db.days())
@@ -177,6 +225,7 @@ class Store {
       const r = await this.strap.sync()
       this.lastSync = Date.now() / 1000
       await this.real.set('lastSync', this.lastSync)
+      this.tellNative()
       return `${r.samples.toLocaleString('de-CH')} Messpunkte geholt${r.complete ? '' : ', das Armband hat vorzeitig aufgehört'}`
     } finally {
       this.syncing = null
@@ -233,7 +282,7 @@ class Store {
     return 'Profil gespeichert'
   })
   saveCoach = async (c: CoachSettings) => { await this.real.set('coach', c); this.coach = c; this.emit() }
-  saveAlarm = async (a: Alarm) => { await this.real.set('alarm', a); this.alarm = a; this.emit() }
+  saveAlarm = async (a: Alarm) => { await this.real.set('alarm', a); this.alarm = a; this.emit(); void native?.call('alarm', { on: a.on, time: a.time }); this.savePower() }
 
   // Daten
 
@@ -286,6 +335,8 @@ class Store {
     await this.load()
   }
 
+  stopRinging = () => { this.set({ ringing: false }); void native?.call('silence') }
+
   // Abgeleitete Werte
 
   get today() { return dateKey(Date.now() / 1000) }
@@ -312,6 +363,8 @@ class Store {
       if (this.rangOn === date || now < target - a.windowMin * 60 || now > target + 600) continue
       if (now < target && !(await this.sleepingLightly(now))) continue
       this.rangOn = date
+      // Die App klingelt zur spätesten Zeit selbst, hier geht es nur um den früheren Moment.
+      if (native) { if (now < target) void native.call('ring'); return }
       this.ringing = true
       this.emit()
       if (this.strap.canSync) this.strap.buzz(4).catch(() => {})

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { cleanBeats, coherence } from '../analysis/hrv'
 import { clock } from '../analysis/time'
 import { bluetoothAvailable } from '../ble/web'
+import { native } from '../native'
 import { daysToCsv } from '../data/compute'
 import { store, useStore } from '../store'
 import type { Profile } from '../types'
@@ -45,9 +46,10 @@ export function More() {
               <FilePick label="Sicherung einspielen" accept=".json" onFiles={(f) => s.restore(f[0])} />
               <button onClick={() => download(`eigenpuls-${s.today}.csv`, `\uFEFF${daysToCsv(s.days)}`, 'text/csv')}>Tabelle speichern (CSV)</button>
             </div>
-            <p class="hint">Alles liegt nur in diesem Browser. Löschst du dessen Daten, sind sie weg. Speichere darum ab und zu eine Sicherung. Tageswerte bleiben unbegrenzt, Sekundenwerte 90 Tage und nicht in der Sicherung.</p>
-            {!s.demo && <Confirm label="Alles löschen" yes="Endgültig löschen" onYes={s.clearAll} question={<p>Alle Messwerte, Einträge und der API-Schlüssel werden in diesem Browser gelöscht.</p>} />}
+            <p class="hint">Alles liegt nur {native ? 'in dieser App. Löschst du die App' : 'in diesem Browser. Löschst du dessen Daten'}, sind sie weg. Speichere darum ab und zu eine Sicherung. Tageswerte bleiben unbegrenzt, Sekundenwerte 90 Tage und nicht in der Sicherung.</p>
+            {!s.demo && <Confirm label="Alles löschen" yes="Endgültig löschen" onYes={s.clearAll} question={<p>Alle Messwerte, Einträge und der API-Schlüssel werden auf diesem Gerät gelöscht.</p>} />}
           </Section>
+          <AppSection />
           <Section title="Über Eigenpuls">
             <p>Unabhängiges, privates Projekt ohne Verbindung zu WHOOP, Inc. Kein Medizinprodukt. Erholung, Belastung und Schlafphasen sind eigene Schätzungen und weichen von Whoop ab.</p>
             <p>Das Wissen über das Funkprotokoll stammt aus dem Projekt NOOP (github.com/ryanbr/noop) und seinen Vorarbeiten.</p>
@@ -55,6 +57,29 @@ export function More() {
         </div>
       </div>
     </>
+  )
+}
+
+function AppSection() {
+  const s = useStore()
+  if (!native) {
+    if (!/Android/.test(navigator.userAgent)) return null
+    return (
+      <Section title="App für Android">
+        <p>Die App verbindet sich auch im Hintergrund und nach einem Neustart von selbst mit dem Armband und holt die Daten ohne dein Zutun.</p>
+        <p><a class="button" href="./eigenpuls.apk">App herunterladen</a></p>
+        <p class="hint">Deine Daten ziehen nicht von selbst um. Speichere hier eine Sicherung und spiele sie in der App ein. Verbinde das Armband danach nur noch mit der App.</p>
+      </Section>
+    )
+  }
+  return (
+    <Section title="App" aside={s.app && <span>Version {s.app.app}</span>}>
+      <p>Neue Versionen der Oberfläche und Auswertung lädt die App von selbst.</p>
+      <div class="row wrap">
+        {s.app?.apk && <button class="primary" disabled={!!s.busy} onClick={s.installUpdate}>Version {s.app.apk} installieren</button>}
+        <button disabled={!!s.busy} onClick={s.checkUpdate}>Jetzt nach Updates suchen</button>
+      </div>
+    </Section>
   )
 }
 
@@ -84,7 +109,7 @@ function AlarmSettings() {
   const s = useStore()
   const a = s.alarm
   useEffect(() => {
-    if (!a.on) return
+    if (!a.on || native) return
     // Hält den Bildschirm wach, sonst schläft der Browser und mit ihm der Wecker.
     let lock: WakeLockSentinel | null = null
     const take = async () => { if (!document.hidden) lock = await navigator.wakeLock?.request('screen').catch(() => null) ?? null }
@@ -99,7 +124,9 @@ function AlarmSettings() {
         <label class="field">Fenster<select value={a.windowMin} onChange={(e) => s.saveAlarm({ ...a, windowMin: Number(e.currentTarget.value) })}>{[15, 30, 45].map((x) => <option key={x} value={x}>{x} Minuten davor</option>)}</select></label>
       </div>
       <button aria-pressed={a.on} onClick={() => s.saveAlarm({ ...a, on: !a.on })}>{a.on ? 'Wecker ausschalten' : 'Wecker einschalten'}</button>
-      <p class="hint">Funktioniert nur, solange diese Seite offen, das Gerät wach und das Armband verbunden ist. Stell für Wichtiges einen zweiten Wecker.</p>
+      <p class="hint">{native
+        ? 'Das Handy klingelt spätestens zur eingestellten Zeit, bei leichtem Schlaf schon vorher. Früher wecken geht nur mit verbundenem Armband.'
+        : 'Funktioniert nur, solange diese Seite offen, das Gerät wach und das Armband verbunden ist. Stell für Wichtiges einen zweiten Wecker.'}</p>
     </Section>
   )
 }
@@ -107,7 +134,7 @@ function AlarmSettings() {
 export function Ringing() {
   const s = useStore()
   useEffect(() => {
-    if (!s.ringing) return
+    if (!s.ringing || native) return
     const audio = new AudioContext()
     const beep = () => {
       const o = audio.createOscillator(), g = audio.createGain()
@@ -124,7 +151,7 @@ export function Ringing() {
     return () => { clearInterval(t); void audio.close() }
   }, [s.ringing])
   if (!s.ringing) return null
-  return <div class="ringing" role="alertdialog" aria-label="Wecker"><p>{clock(Date.now() / 1000)}</p><button class="primary" autofocus onClick={() => store.set({ ringing: false })}>Ich bin wach</button></div>
+  return <div class="ringing" role="alertdialog" aria-label="Wecker"><p>{clock(Date.now() / 1000)}</p><button class="primary" autofocus onClick={store.stopRinging}>Ich bin wach</button></div>
 }
 
 const PACE = 6

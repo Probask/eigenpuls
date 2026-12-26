@@ -1,0 +1,26 @@
+plugins { id 'com.android.application' }
+
+// Bewusst ohne Bibliotheken: nur Android selbst. Die Oberfläche ist dieselbe HTML-Datei wie im Web.
+android {
+    namespace 'app.eigenpuls'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'app.eigenpuls'
+        minSdk 29
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+    }
+    buildFeatures { buildConfig true }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    sourceSets.main.assets.srcDirs = [file('build/seite')]
+    lint { abortOnError true; checkReleaseBuilds false; disable 'ExpiredTargetSdkVersion', 'OldTargetApi' }
+}
+
+// Nimmt die gebaute Web-App als eingebaute Fassung mit, vorher also `npm run build`.
+def seite = tasks.register('seite', Copy) {
+    from('../../dist') { include 'index.html' }
+    into 'build/seite'
+    doFirst { if (!file('../../dist/index.html').exists()) throw new GradleException('Zuerst npm run build ausführen') }
+}
+preBuild.dependsOn seite
